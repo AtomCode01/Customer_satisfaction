@@ -1,0 +1,8 @@
+zenml[server]==0.98.0
+mlflow>=3.0,<4.0
+scikit-learn
+lightgbm
+xgboost
+optuna
+pandas
+streamlit

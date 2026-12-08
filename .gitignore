@@ -2,3 +2,21 @@ rpo
 1ddbc1f6-6e58-4c9e-b130-f6d1418c8907
 .zen
 mlops
+# Python
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+.wsl_venv/
+.venv/
+venv/
+
+# ZenML / MLflow local state
+.zen/
+mlruns/
+mlartifacts/
+
+# Secrets and logs
+.env
+.streamlit/secrets.toml
+*.log
