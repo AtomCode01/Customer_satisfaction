@@ -31,26 +31,36 @@ DEPLOY_AND_PREDICT = "deploy_and_predict"
 )
 @click.option(
     "--min-accuracy",
-    default=0,
-    help="Minimum accuracy required to deploy the model",
+    default=0.0,
+    type=float,
+    help="Minimum R2 score required to deploy the model",
 )
-def main(config: str, min_accuracy: float):
-    """Run the MLflow example pipeline."""
-    # get the MLflow model deployer stack component
-    mlflow_model_deployer_component = MLFlowModelDeployer.get_active_model_deployer()
-    deploy = config == DEPLOY or config == DEPLOY_AND_PREDICT
-    predict = config == PREDICT or config == DEPLOY_AND_PREDICT
+@click.option(
+    "--workers",
+    default=1,
+    type=int,
+    help="Number of prediction server workers",
+)
+@click.option(
+    "--timeout",
+    default=300,
+    type=int,
+    help="Seconds to wait for the prediction server to start (raise this on slow machines)",
+)
+def main(config: str, min_accuracy: float, workers: int, timeout: int):
+    """Runs the MLflow deployment and/or inference pipelines."""
+    model_deployer = MLFlowModelDeployer.get_active_model_deployer()
+    deploy = config in (DEPLOY, DEPLOY_AND_PREDICT)
+    predict = config in (PREDICT, DEPLOY_AND_PREDICT)
 
     if deploy:
-        # Initialize a continuous deployment pipeline run
         continuous_deployment_pipeline(
             min_accuracy=min_accuracy,
-            workers=3,
-            timeout=60,
+            workers=workers,
+            timeout=timeout,
         )
 
     if predict:
-        # Initialize an inference pipeline run
         inference_pipeline(
             pipeline_name="continuous_deployment_pipeline",
             pipeline_step_name="mlflow_model_deployer_step",
@@ -58,15 +68,15 @@ def main(config: str, min_accuracy: float):
 
     print(
         "You can run:\n "
-        f"[italic green]    mlflow ui --backend-store-uri '{get_tracking_uri()}"
+        f"[italic green]    mlflow ui --backend-store-uri '{get_tracking_uri()}'"
         "[/italic green]\n ...to inspect your experiment runs within the MLflow"
         " UI.\nYou can find your runs tracked within the "
-        "`mlflow_example_pipeline` experiment. There you'll also be able to "
+        "`continuous_deployment_pipeline` experiment. There you'll also be able to "
         "compare two or more runs.\n\n"
     )
 
     # fetch existing services with same pipeline name, step name and model name
-    existing_services = mlflow_model_deployer_component.find_model_server(
+    existing_services = model_deployer.find_model_server(
         pipeline_name="continuous_deployment_pipeline",
         pipeline_step_name="mlflow_model_deployer_step",
         model_name="model",
@@ -93,7 +103,7 @@ def main(config: str, min_accuracy: float):
         print(
             "No MLflow prediction server is currently running. The deployment "
             "pipeline must run first to train a model and deploy it. Execute "
-            "the same command with the `--deploy` argument to deploy a model."
+            "the same command with `--config deploy` to deploy a model."
         )
 
 

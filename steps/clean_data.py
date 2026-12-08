@@ -8,8 +8,6 @@ from model.data_cleaning import (
     DataPreprocessStrategy,
 )
 from typing_extensions import Annotated
-
-from zenml.steps import Output, step
 from zenml import step
 
 
@@ -22,20 +20,20 @@ def clean_data(
     Annotated[pd.Series, "y_train"],
     Annotated[pd.Series, "y_test"],
 ]:
-    """Data cleaning class which preprocesses the data and divides it into train and test data.
+    """Preprocesses the data and divides it into train and test sets.
 
     Args:
-        data: pd.DataFrame
+        data: raw data
+    Returns:
+        x_train, x_test, y_train, y_test
     """
     try:
-        preprocess_strategy = DataPreprocessStrategy()
-        data_cleaning = DataCleaning(data, preprocess_strategy)
-        preprocessed_data = data_cleaning.handle_data()
-
-        divide_strategy = DataDivideStrategy()
-        data_cleaning = DataCleaning(preprocessed_data, divide_strategy)
-        x_train, x_test, y_train, y_test = data_cleaning.handle_data()
+        preprocessed = DataCleaning(data, DataPreprocessStrategy()).handle_data()
+        x_train, x_test, y_train, y_test = DataCleaning(
+            preprocessed, DataDivideStrategy()
+        ).handle_data()
+        logging.info("Data cleaning complete")
         return x_train, x_test, y_train, y_test
     except Exception as e:
-        logging.error(e)
-        raise e
+        logging.error("Error while cleaning data: %s", e)
+        raise

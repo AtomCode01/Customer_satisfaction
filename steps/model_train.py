@@ -1,4 +1,5 @@
 import logging
+from typing import Optional
 
 import mlflow
 import pandas as pd
@@ -13,55 +14,64 @@ from sklearn.base import RegressorMixin
 from zenml import step
 from zenml.client import Client
 
-from .config import ModelNameConfig
 
-experiment_tracker = Client().active_stack.experiment_tracker
+def _active_tracker_name() -> Optional[str]:
+    """Name of the active stack's experiment tracker, or None if there is none.
+
+    The old code read `experiment_tracker.name` directly at import time, which
+    crashed on any stack without an experiment tracker.
+    """
+    tracker = Client().active_stack.experiment_tracker
+    return tracker.name if tracker else None
 
 
-@step(experiment_tracker=experiment_tracker.name)
+EXPERIMENT_TRACKER = _active_tracker_name()
+
+MODELS = {
+    "lightgbm": (LightGBMModel, mlflow.lightgbm),
+    "randomforest": (RandomForestModel, mlflow.sklearn),
+    "xgboost": (XGBoostModel, mlflow.xgboost),
+    "linear_regression": (LinearRegressionModel, mlflow.sklearn),
+}
+
+
+@step(experiment_tracker=EXPERIMENT_TRACKER)
 def train_model(
     x_train: pd.DataFrame,
     x_test: pd.DataFrame,
     y_train: pd.Series,
     y_test: pd.Series,
-    config: ModelNameConfig,
+    model_name: str = "lightgbm",
+    fine_tuning: bool = False,
+    n_trials: int = 100,
 ) -> RegressorMixin:
-    """
+    """Trains a model on the cleaned data.
+
     Args:
-        x_train: pd.DataFrame
-        x_test: pd.DataFrame
-        y_train: pd.Series
-        y_test: pd.Series
+        x_train, x_test, y_train, y_test: the split data
+        model_name: one of lightgbm, randomforest, xgboost, linear_regression
+        fine_tuning: run an Optuna hyperparameter search before the final fit
+        n_trials: number of Optuna trials when fine_tuning is on
     Returns:
-        model: RegressorMixin
+        the trained model
     """
     try:
-        model = None
-        tuner = None
+        if model_name not in MODELS:
+            raise ValueError(
+                f"Model name '{model_name}' not supported. Choose from {list(MODELS)}."
+            )
+        model_class, mlflow_flavor = MODELS[model_name]
 
-        if config.model_name == "lightgbm":
-            mlflow.lightgbm.autolog()
-            model = LightGBMModel()
-        elif config.model_name == "randomforest":
-            mlflow.sklearn.autolog()
-            model = RandomForestModel()
-        elif config.model_name == "xgboost":
-            mlflow.xgboost.autolog()
-            model = XGBoostModel()
-        elif config.model_name == "linear_regression":
-            mlflow.sklearn.autolog()
-            model = LinearRegressionModel()
-        else:
-            raise ValueError("Model name not supported")
+        # Only autolog when the stack has an MLflow experiment tracker.
+        if EXPERIMENT_TRACKER:
+            mlflow_flavor.autolog()
 
-        tuner = HyperparameterTuner(model, x_train, y_train, x_test, y_test)
-
-        if config.fine_tuning:
-            best_params = tuner.optimize()
-            trained_model = model.train(x_train, y_train, **best_params)
-        else:
-            trained_model = model.train(x_train, y_train)
-        return trained_model
+        model = model_class()
+        if fine_tuning:
+            tuner = HyperparameterTuner(model, x_train, y_train, x_test, y_test)
+            best_params = tuner.optimize(n_trials=n_trials)
+            return model.train(x_train, y_train, **best_params)
+        return model.train(x_train, y_train)
     except Exception as e:
-        logging.error(e)
-        raise e
+        logging.error("Error while training model: %s", e)
+        raise

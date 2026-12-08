@@ -1,60 +1,54 @@
 import logging
+from typing import Optional, Tuple
 
 import mlflow
-import numpy as np
 import pandas as pd
 from model.evaluation import MSE, RMSE, R2Score
 from sklearn.base import RegressorMixin
 from typing_extensions import Annotated
-from zenml import step
+from zenml import log_metadata, step
 from zenml.client import Client
 
-experiment_tracker = Client().active_stack.experiment_tracker
-from typing import Tuple
+
+def _active_tracker_name() -> Optional[str]:
+    """Name of the active stack's experiment tracker, or None if there is none."""
+    tracker = Client().active_stack.experiment_tracker
+    return tracker.name if tracker else None
 
 
-@step(experiment_tracker=experiment_tracker.name)
+EXPERIMENT_TRACKER = _active_tracker_name()
+
+
+@step(experiment_tracker=EXPERIMENT_TRACKER)
 def evaluation(
     model: RegressorMixin, x_test: pd.DataFrame, y_test: pd.Series
 ) -> Tuple[Annotated[float, "r2_score"], Annotated[float, "rmse"]]:
+    """Evaluates the model on the test set.
 
-    """
     Args:
-        model: RegressorMixin
-        x_test: pd.DataFrame
-        y_test: pd.Series
+        model: the trained model
+        x_test: test features
+        y_test: test target
     Returns:
-        r2_score: float
-        rmse: float
+        r2_score, rmse
     """
     try:
-        # prediction = model.predict(x_test)
-        # evaluation = Evaluation()
-        # r2_score = evaluation.r2_score(y_test, prediction)
-        # mlflow.log_metric("r2_score", r2_score)
-        # mse = evaluation.mean_squared_error(y_test, prediction)
-        # mlflow.log_metric("mse", mse)
-        # rmse = np.sqrt(mse)
-        # mlflow.log_metric("rmse", rmse)
-
         prediction = model.predict(x_test)
 
-        # Using the MSE class for mean squared error calculation
-        mse_class = MSE()
-        mse = mse_class.calculate_score(y_test, prediction)
-        mlflow.log_metric("mse", mse)
+        mse = MSE().calculate_score(y_test, prediction)
+        r2_score = R2Score().calculate_score(y_test, prediction)
+        rmse = RMSE().calculate_score(y_test, prediction)
 
-        # Using the R2Score class for R2 score calculation
-        r2_class = R2Score()
-        r2_score = r2_class.calculate_score(y_test, prediction)
-        mlflow.log_metric("r2_score", r2_score)
+        metrics = {"mse": mse, "r2_score": r2_score, "rmse": rmse}
 
-        # Using the RMSE class for root mean squared error calculation
-        rmse_class = RMSE()
-        rmse = rmse_class.calculate_score(y_test, prediction)
-        mlflow.log_metric("rmse", rmse)
-        
+        # Always attach the metrics to the step in ZenML ...
+        log_metadata(metadata=metrics)
+        # ... and also send them to MLflow when the stack has a tracker.
+        if EXPERIMENT_TRACKER:
+            for name, value in metrics.items():
+                mlflow.log_metric(name, value)
+
         return r2_score, rmse
     except Exception as e:
-        logging.error(e)
-        raise e
+        logging.error("Error while evaluating model: %s", e)
+        raise

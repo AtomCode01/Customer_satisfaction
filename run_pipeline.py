@@ -1,25 +1,49 @@
+import click
 from pipelines.training_pipeline import train_pipeline
-from steps.clean_data import clean_data
-from steps.evaluation import evaluation
-from steps.ingest_data import ingest_data
-from steps.model_train import train_model
+from steps.ingest_data import DEFAULT_DATA_PATH
 from zenml.integrations.mlflow.mlflow_utils import get_tracking_uri
 
-if __name__ == "__main__":
 
-    training = train_pipeline(
-        ingest_data(),
-        clean_data(),
-        train_model(),
-        evaluation(),
+@click.command()
+@click.option(
+    "--model-name",
+    type=click.Choice(["lightgbm", "randomforest", "xgboost", "linear_regression"]),
+    default="lightgbm",
+    help="Model to train.",
+)
+@click.option(
+    "--fine-tuning",
+    is_flag=True,
+    help="Run an Optuna hyperparameter search before the final fit.",
+)
+@click.option(
+    "--data-path",
+    default=DEFAULT_DATA_PATH,
+    show_default=True,
+    help="Path to the CSV dataset.",
+)
+def main(model_name: str, fine_tuning: bool, data_path: str):
+    """Runs the training pipeline."""
+    train_pipeline(
+        data_path=data_path,
+        model_name=model_name,
+        fine_tuning=fine_tuning,
     )
 
-    training.run()
+    try:
+        tracking_uri = get_tracking_uri()
+    except ValueError:
+        print("\nThe active stack has no MLflow experiment tracker, so no runs were logged to MLflow.")
+        return
 
     print(
-        "Now run \n "
-        f"    mlflow ui --backend-store-uri '{get_tracking_uri()}'\n"
-        "To inspect your experiment runs within the mlflow UI.\n"
-        "You can find your runs tracked within the `mlflow_example_pipeline`"
-        "experiment. Here you'll also be able to compare the two runs.)"
+        "\nNow run\n"
+        f"    mlflow ui --backend-store-uri '{tracking_uri}'\n"
+        "to inspect your experiment runs within the MLflow UI.\n"
+        "You can find your runs tracked within the `train_pipeline` experiment, "
+        "where you can compare two or more runs."
     )
+
+
+if __name__ == "__main__":
+    main()
