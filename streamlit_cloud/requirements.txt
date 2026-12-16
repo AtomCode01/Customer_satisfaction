@@ -1,8 +1,5 @@
-zenml[server]==0.98.0
-mlflow>=3.0,<4.0
-scikit-learn
-lightgbm
-xgboost
-optuna
-pandas
-streamlit
+streamlit==1.68.0
+scikit-learn==1.8.0
+pandas==2.2.3
+numpy>=1.26,<3
+joblib>=1.4

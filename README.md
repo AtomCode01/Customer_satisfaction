@@ -1,140 +1,80 @@
-# Predicting how a customer will feel about a product before they even ordered it
+# Customer satisfaction predictor
 
-[![PyPI - Python Version](https://img.shields.io/pypi/pyversions/zenml)](https://pypi.org/project/zenml/)
-[Live link](https://customersatisfaction-by-aman.streamlit.app/) 
-**Problem statement**: For a given customer's historical data, we are tasked to predict the review score for the next order or purchase. We will be using the [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce). This dataset has information on 100,000 orders from 2016 to 2018 made at multiple marketplaces in Brazil. Its features allow viewing charges from various dimensions: from order status, price, payment, freight performance to customer location, product attributes and finally, reviews written by customers. The objective here is to predict the customer satisfaction score for a given order based on features like order status, price, payment, etc. In order to achieve this in a real-world scenario, we will be using [ZenML](https://zenml.io/) to build a production-ready pipeline to predict the customer satisfaction score for the next order or purchase.
+**Sole project owner · [AtomCode01](https://github.com/AtomCode01)**
 
-The purpose of this repository is to demonstrate how [ZenML](https://github.com/zenml-io/zenml) empowers your business to build and deploy machine learning pipelines in a multitude of ways:
+Explore how an order might be reviewed on a 1–5 star scale. Enter payment, listing and package details, then optionally add delivery timing. The app updates as you edit, gives a conclusion and shows how changing individual inputs affects the estimate.
 
-- By offering you a framework and template to base your own work on.
-- By integrating with tools like [MLflow](https://mlflow.org/) for deployment, tracking and more
-- By allowing you to build and deploy your machine learning pipelines easily
+![Good review scenario with editable payment and delivery controls](docs/good.png)
 
-## :snake: Python Requirements
+## Try the four quick checks
 
-Let's jump into the Python packages you need. Within the Python environment of your choice, run:
+Each button loads the same example order with a different delivery schedule. The buttons set inputs only. Both the displayed score and the conclusion come from the prediction.
 
-```bash
-git clone https://github.com/zenml-io/zenml-projects.git
-cd zenml-projects/customer-satisfaction
-pip install -r requirements.txt
-```
+| Quick check | Purchase to arrival | Relative to promise | Estimate |
+|---|---:|---:|---:|
+| [Low](docs/low.png) | 40 days | 25 days late | 1.67 |
+| [Average](docs/average.png) | 23 days | 2 days late | 2.84 |
+| [Good](docs/good.png) | 16 days | On time | 3.82 |
+| [High](docs/high.png) | 3 days | 10 days early | 4.24 |
 
-Starting with ZenML 0.20.0, ZenML comes bundled with a React-based dashboard. This dashboard allows you
-to observe your stacks, stack components and pipeline DAGs in a dashboard interface. To access this, you need to [launch the ZenML Server and Dashboard locally](https://docs.zenml.io/user-guide/starter-guide#explore-the-dashboard), but first you must install the optional dependencies for the ZenML server:
+**Low** is below 2.50, **Average** starts at 2.50, **Good** at 3.50 and **High** at 4.10. These labels are display conventions. Open **More examples** for the original small, everyday and large orders.
 
-```bash
-pip install "zenml[server]"
-zenml up
-```
+### Late delivery
 
-If you are running the `run_deployment.py` script, you will also need to install some integrations using ZenML:
+![Low score, follow-up suggestion and score change for on-time arrival](docs/low.png)
 
-```bash
-zenml integration install mlflow -y
-```
+The comparison replaces one value at a time with the everyday order's value or a timing reference of 12 days and zero days late. For example, replacing 25 days late with zero while holding arrival time fixed increases this estimate by 1.56 stars. That changes the implied promise date. It cannot prove that changing a promise will improve reviews.
 
-The project can only be executed with a ZenML stack that has an MLflow experiment tracker and model deployer as a component. Configuring a new stack with the two components are as follows:
+<details>
+<summary>Compare the average and high results</summary>
 
-```bash
-zenml integration install mlflow -y
-zenml experiment-tracker register mlflow_tracker --flavor=mlflow
-zenml model-deployer register mlflow --flavor=mlflow
-zenml stack register mlflow_stack -a default -o default -d mlflow -e mlflow_tracker --set
-```
+![Average result for a delay of two days](docs/average.png)
+![High result for early arrival](docs/high.png)
 
-## :thumbsup: The Solution
+</details>
 
-In order to build a real-world workflow for predicting the customer satisfaction score for the next order or purchase (which will help make better decisions), it is not enough to just train the model once.
+## Run locally
 
-Instead, we are building an end-to-end pipeline for continuously predicting and deploying the machine learning model, alongside a data application that utilizes the latest deployed model for the business to consume.
+Use Python 3.12. From the repository root in Windows PowerShell, run
 
-This pipeline can be deployed to the cloud, scale up according to our needs, and ensure that we track the parameters and data that flow through every pipeline that runs. It includes raw data input, features, results, the machine learning model and model parameters, and prediction outputs. ZenML helps us to build such a pipeline in a simple, yet powerful, way.
+~~~powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r streamlit_cloud/requirements.txt
+.\.venv\Scripts\python -m streamlit run streamlit_cloud/app.py
+~~~
 
-In this Project, we give special consideration to the [MLflow integration](https://github.com/zenml-io/zenml/tree/main/examples) of ZenML. In particular, we utilize MLflow tracking to track our metrics and parameters, and MLflow deployment to deploy our model. We also use [Streamlit]([https://streamlit.io/](https://customersatisfaction-by-aman.streamlit.app/)) to showcase how this model will be used in a real-world setting.
+On Linux or macOS use .venv/bin/python in place of the Windows interpreter path. The app loads [model.pkl](streamlit_cloud/model.pkl) directly. Only load trusted pickle files. The separate ZenML and MLflow pipeline uses the root requirements and is independent of this app.
 
-### Training Pipeline
+For Streamlit Community Cloud select **AtomCode01/Customer_satisfaction**, branch **main**, file **streamlit_cloud/app.py**, Python **3.12**. GitHub hosts the code and screenshots. Running the interactive Python app requires a Streamlit server.
 
-Our standard training pipeline consists of several steps:
+## Data and evaluation
 
-- `ingest_data`: This step will ingest the data and create a `DataFrame`.
-- `clean_data`: This step will clean the data and remove the unwanted columns.
-- `train_model`: This step will train the model and save the model using [MLflow autologging](https://www.mlflow.org/docs/latest/tracking.html).
-- `evaluation`: This step will evaluate the model and save the metrics -- using MLflow autologging -- into the artifact store.
+The [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) covers 2016–2018. The joined repository CSV has 115,609 rows. Training keeps the first row per order to avoid counting multiple payments or items repeatedly. This simplifies multi-item purchases. Both models use the same 94,485 complete orders with usable delivery dates. Cancelled and undelivered experiences are underrepresented.
 
-### Deployment Pipeline
+| Review | 1 star | 2 stars | 3 stars | 4 stars | 5 stars |
+|---|---:|---:|---:|---:|---:|
+| Orders | 9,173 | 2,880 | 7,822 | 18,614 | 55,996 |
 
-We have another pipeline, the `deployment_pipeline.py`, that extends the training pipeline, and implements a continuous deployment workflow. It ingests and processes input data, trains a model and then (re)deploys the prediction server that serves the model if it meets our evaluation criteria. The criteria that we have chosen is a configurable threshold on the [MSE](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.mean_squared_error.html) of the training. The first four steps of the pipeline are the same as above, but we have added the following additional ones:
+Customer IDs separate training (75,608 orders) from testing (18,877 orders), using seed 42. IDs and review text never enter the model. Two histogram gradient boosting regressors use partial inverse-frequency weighting, with training weight **(N / (5 × rating count))^0.45**. The delivery model constrains predictions to stay level or decrease as either delivery duration or lateness increases, holding other values fixed.
 
-- `deployment_trigger`: The step checks whether the newly trained model meets the criteria set for deployment.
-- `model_deployer`: This step deploys the model as a service using MLflow (if deployment criteria is met).
+| Model | Overall MAE ↓ | Equal-weight MAE across five ratings ↓ |
+|---|---:|---:|
+| Order only, unweighted | 0.984 | 1.470 |
+| Order only, balanced | 1.188 | 1.294 |
+| With delivery, unweighted | 0.876 | 1.307 |
+| With delivery, balanced | 1.024 | 1.144 |
 
-In the deployment pipeline, ZenML's MLflow tracking integration is used for logging the hyperparameter values and the trained model itself and the model evaluation metrics -- as MLflow experiment tracking artifacts -- into the local MLflow backend. This pipeline also launches a local MLflow deployment server to serve the latest MLflow model if its accuracy is above a configured threshold.
+MAE measures average absolute error in stars. Equal-weight MAE averages the five rating-specific errors. The balanced delivery model reduces error on one-star reviews from 2.390 to 2.020 stars, while five-star error rises from 0.710 to 1.127. Overall error increases. This tradeoff gives uncommon ratings more influence. Individual low scores remain difficult to predict.
 
-The MLflow deployment server runs locally as a daemon process that will continue to run in the background after the example execution is complete. When a new pipeline is run which produces a model that passes the accuracy threshold validation, the pipeline automatically updates the currently running MLflow deployment server to serve the new model instead of the old one.
+**Before delivery**, switch timing off or treat the dates as a hypothetical scenario. Actual arrival is only known after delivery. Prices are in Brazilian reais. The model cannot see damage, service conversations or personal preferences. The test split measures performance within this historical sample and does not establish accuracy in new markets.
 
-To round it off, we deploy a Streamlit application that consumes the latest model service asynchronously from the pipeline logic. This can be done easily with ZenML within the Streamlit code:
+## Retrain and check
 
-```python
-service = prediction_service_loader(
-   pipeline_name="continuous_deployment_pipeline",
-   pipeline_step_name="mlflow_model_deployer_step",
-   running=False,
-)
-...
-service.predict(...)  # Predict on incoming data from the application
-```
+With the app environment active, run the following from the repository root.
 
-While this ZenML Project trains and deploys a model locally, other ZenML integrations such as the [Seldon](https://github.com/zenml-io/zenml/tree/main/examples/seldon_deployment) deployer can also be used in a similar manner to deploy the model in a more production setting (such as on a Kubernetes cluster). We use MLflow here for the convenience of its local deployment.
+~~~bash
+python streamlit_cloud/train.py
+python streamlit_cloud/check.py
+~~~
 
-![training_and_deployment_pipeline](_assets/training_and_deployment_pipeline_updated.png)
-
-## :notebook: Diving into the code
-
-You can run two pipelines as follows:
-
-- Training pipeline:
-
-```bash
-python run_pipeline.py
-```
-
-- The continuous deployment pipeline:
-
-```bash
-python run_deployment.py
-```
-
-## 🕹 Demo Streamlit App
-
-There is a live demo of this project using [Streamlit](https://streamlit.io/) which you can find [here]([https://share.streamlit.io/ayush714/customer-satisfaction/main](https://customersatisfaction-by-aman.streamlit.app/)). It takes some input features for the product and predicts the customer satisfaction rate using the latest trained models. If you want to run this Streamlit app in your local system, you can run the following command:-
-
-```bash
-streamlit run streamlit_app.py
-```
-
-## :question: FAQ
-
-1. When running the continuous deployment pipeline, I get an error stating: `No Step found for the name mlflow_deployer`.
-
-   Solution: It happens because your artifact store is overridden after running the continuous deployment pipeline. So, you need to delete the artifact store and rerun the pipeline. You can get the location of the artifact store by running the following command:
-
-   ```bash
-   zenml artifact-store describe
-   ```
-
-   and then you can delete the artifact store with the following command:
-
-   **Note**: This is a dangerous / destructive command! Please enter your path carefully, otherwise it may delete other folders from your computer.
-
-   ```bash
-   rm -rf PATH
-   ```
-
-2. When running the continuous deployment pipeline, I get the following error: `No Environment component with name mlflow is currently registered.`
-
-   Solution: You forgot to install the MLflow integration in your ZenML environment. So, you need to install the MLflow integration by running the following command:
-
-   ```bash
-   zenml integration install mlflow -y
-   ```
+Training reads data/olist_customers_dataset.csv and replaces the model bundle and [metrics.json](streamlit_cloud/metrics.json). The checks cover the four scenarios, delivery timing and the order-only model. Input definitions and examples live in [schema.py](streamlit_cloud/schema.py).
